@@ -1,0 +1,117 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: monitoring
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: plr-readonly-mcp
+  namespace: monitoring
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: plr-readonly-mcp
+rules:
+  - apiGroups: [""]
+    resources: ["pods", "events", "namespaces"]
+    verbs: ["get", "list"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: plr-readonly-mcp
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: plr-readonly-mcp
+subjects:
+  - kind: ServiceAccount
+    name: plr-readonly-mcp
+    namespace: monitoring
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: plr-readonly-mcp-code
+  namespace: monitoring
+data:
+  server.py: |
+{{SERVER_PY}}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: plr-readonly-mcp
+  namespace: monitoring
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: plr-readonly-mcp
+  template:
+    metadata:
+      labels:
+        app: plr-readonly-mcp
+    spec:
+      serviceAccountName: plr-readonly-mcp
+      containers:
+        - name: server
+          image: artifactory.unibet.com.au/docker/otelpromcanary/python:main
+          command:
+            - sh
+            - -lc
+            - >-
+              pip install --no-cache-dir mcp httpx starlette uvicorn &&
+              uvicorn server:app --app-dir /app --host 0.0.0.0 --port 8000
+          env:
+            - name: KUBERNETES_API_URL
+              value: https://kubernetes.default.svc
+            - name: PROMETHEUS_BASE_URL
+              value: http://kube-prometheus-stack-prometheus.monitoring.svc:9090
+            - name: PROMETHEUS_PATH_PREFIX
+              value: /prometheus
+            - name: LOKI_BASE_URL
+              value: http://loki-read.loki.svc:3100
+            - name: TEMPO_BASE_URL
+              value: http://grafana-tempo-query-frontend.tempo.svc:3100
+            - name: ALERTMANAGER_BASE_URL
+              value: http://kube-prometheus-stack-alertmanager.monitoring.svc:9093
+            - name: ALERTMANAGER_PATH_PREFIX
+              value: /alertmanager
+            - name: OBS_MAX_RESULTS
+              value: "100"
+            - name: OBS_MAX_LOOKBACK_MINUTES
+              value: "240"
+          ports:
+            - containerPort: 8000
+              name: http
+          volumeMounts:
+            - name: code
+              mountPath: /app/server.py
+              subPath: server.py
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+      volumes:
+        - name: code
+          configMap:
+            name: plr-readonly-mcp-code
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: plr-readonly-mcp
+  namespace: monitoring
+spec:
+  selector:
+    app: plr-readonly-mcp
+  ports:
+    - name: http
+      port: 8000
+      targetPort: 8000
