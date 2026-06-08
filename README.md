@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # PLR Read-Only MCP
 
 Read-only MCP server deployed in `ksp-plr-mon1-sto1` for SRE investigation work in the PLR MON cluster.
@@ -163,3 +164,7 @@ If you want to build this further, the next useful additions are:
 3. Add namespace or team-specific investigation presets.
 4. Add a pod watcher or alert watcher that triggers the MCP automatically on CrashLoopBackOff or high-error alerts.
 5. Add a stored RCA history so repeated incidents can be compared with prior ones.
+=======
+# sre-mcp-agent
+A lightweight AI-powered SRE agent that automates alert investigation using Prometheus, Loki, and Tempo — inspired by autonomous incident response patterns"
+>>>>>>> 6c2091a94b4863a22aef235755d37d58fa01d19f
